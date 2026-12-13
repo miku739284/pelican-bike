@@ -1,0 +1,1760 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>鹈鹕骑自行车动画</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    background: #8fd3f4;
+    color: #17303c;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body[data-scene="sunset"] { background: #4a3566; color: #fff3e6; }
+
+  .app {
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: 1fr auto;
+  }
+
+  /* ---------- 舞台 ---------- */
+  .stage { position: relative; min-height: 0; overflow: hidden; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #bike { cursor: pointer; }
+
+  .chip {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top, 0px));
+    left: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    background: rgba(255,255,255,.72);
+    color: #17506b;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 10px rgba(20,60,80,.15);
+    transition: background .8s, color .8s;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .chip .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #ffb703;
+    box-shadow: 0 0 0 3px rgba(255,183,3,.3);
+    transition: background .8s, box-shadow .8s;
+  }
+  body[data-scene="sunset"] .chip { background: rgba(43,28,64,.55); color: #ffd9b0; }
+  body[data-scene="sunset"] .chip .dot { background: #ff7b3f; box-shadow: 0 0 0 3px rgba(255,123,63,.35); }
+  .chip .paused-tag { display: none; opacity: .75; font-weight: 500; }
+  body.is-paused .chip .paused-tag { display: inline; }
+
+  /* ---------- 控制面板 ---------- */
+  .panel-wrap {
+    padding: 10px 14px max(14px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    background: #4d5963;
+    transition: background .8s;
+  }
+  body[data-scene="sunset"] .panel-wrap { background: #2b2539; }
+  .panel {
+    max-width: 860px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 18px;
+    border-radius: 22px;
+    background: rgba(255,255,255,.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 10px 32px rgba(18,58,78,.22), inset 0 1px 0 rgba(255,255,255,.8);
+    transition: background .8s, box-shadow .8s;
+  }
+  body[data-scene="sunset"] .panel {
+    background: rgba(38,26,58,.82);
+    box-shadow: 0 10px 32px rgba(10,4,24,.45), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+
+  .btns { display: flex; gap: 10px; flex-shrink: 0; }
+  button {
+    appearance: none;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    min-height: 46px;
+    min-width: 46px;
+    padding: 0 18px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #17506b;
+    background: #e3f2f8;
+    box-shadow: inset 0 0 0 1.5px rgba(23,80,107,.14);
+    transition: transform .12s, background .3s, color .3s, box-shadow .3s;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button svg { width: 19px; height: 19px; flex-shrink: 0; }
+  button:hover { background: #d2eaf5; }
+  button:active { transform: scale(.95); }
+  button:focus-visible, input[type="range"]:focus-visible {
+    outline: 3px solid #f4a259;
+    outline-offset: 2px;
+  }
+  #bellBtn {
+    background: linear-gradient(160deg, #ffb703, #fb8500);
+    color: #fff;
+    box-shadow: 0 5px 16px rgba(251,133,0,.42);
+  }
+  #bellBtn:hover { background: linear-gradient(160deg, #ffc233, #ff9224); }
+  #bellBtn.ringing { animation: bellshake .45s ease; }
+  @keyframes bellshake {
+    0%,100% { transform: rotate(0); }
+    20% { transform: rotate(-4deg) scale(1.04); }
+    45% { transform: rotate(4deg); }
+    70% { transform: rotate(-3deg); }
+  }
+  body[data-scene="sunset"] button {
+    background: rgba(255,255,255,.13);
+    color: #ffe8d2;
+    box-shadow: inset 0 0 0 1.5px rgba(255,232,210,.22);
+  }
+  body[data-scene="sunset"] button:hover { background: rgba(255,255,255,.2); }
+  body[data-scene="sunset"] #bellBtn {
+    background: linear-gradient(160deg, #ffb703, #fb8500);
+    color: #fff;
+    box-shadow: 0 5px 16px rgba(251,133,0,.45);
+  }
+
+  .speed { flex: 1; min-width: 0; }
+  .speed-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 2px;
+  }
+  .speed-head label { font-size: 13px; font-weight: 700; letter-spacing: .12em; opacity: .75; }
+  .speed-head output { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .speed-head output strong { font-size: 21px; font-weight: 800; }
+  .gear {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+    background: #0e7c86;
+    transition: background .3s;
+    vertical-align: 2px;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 36px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    --fill: 55%;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 9px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2a9dbe, #ffb703 var(--fill), rgba(23,80,107,.16) var(--fill));
+  }
+  body[data-scene="sunset"] input[type="range"]::-webkit-slider-runnable-track {
+    background: linear-gradient(90deg, #7a5ea8, #ff8c42 var(--fill), rgba(255,232,210,.22) var(--fill));
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 27px; height: 27px;
+    margin-top: -9px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid #fb8500;
+    box-shadow: 0 3px 9px rgba(0,0,0,.25);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 9px; border-radius: 999px; background: rgba(23,80,107,.16);
+  }
+  input[type="range"]::-moz-range-progress {
+    height: 9px; border-radius: 999px;
+    background: linear-gradient(90deg, #2a9dbe, #ffb703);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 21px; height: 21px; border-radius: 50%;
+    background: #fff; border: 3px solid #fb8500;
+    box-shadow: 0 3px 9px rgba(0,0,0,.25);
+  }
+  .ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    opacity: .65;
+    margin-top: -4px;
+    padding: 0 2px;
+  }
+
+  @media (max-width: 640px) {
+    .panel { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px 10px; }
+    .btns { justify-content: space-between; }
+    .btns button { flex: 1; padding: 0 8px; font-size: 14.5px; }
+  }
+
+  /* ---------- SVG 场景配色（日间 / 日落） ---------- */
+  .scene-shape { transition: fill .9s ease, stroke .9s ease, opacity .9s ease; }
+  stop { transition: stop-color .9s ease; }
+
+  .stop-sky-1 { stop-color: #5db9ec; }
+  .stop-sky-2 { stop-color: #a5dcf7; }
+  .stop-sky-3 { stop-color: #e8f7fd; }
+  .stop-sky-4 { stop-color: #fff3cf; }
+  body[data-scene="sunset"] .stop-sky-1 { stop-color: #342a5e; }
+  body[data-scene="sunset"] .stop-sky-2 { stop-color: #8e4470; }
+  body[data-scene="sunset"] .stop-sky-3 { stop-color: #e2605f; }
+  body[data-scene="sunset"] .stop-sky-4 { stop-color: #ffb26b; }
+
+  .stop-sea-1 { stop-color: #1f8fb4; }
+  .stop-sea-2 { stop-color: #45b8cf; }
+  body[data-scene="sunset"] .stop-sea-1 { stop-color: #3c4a7d; }
+  body[data-scene="sunset"] .stop-sea-2 { stop-color: #8a5570; }
+
+  .stop-road-1 { stop-color: #66727d; }
+  .stop-road-2 { stop-color: #49545e; }
+  body[data-scene="sunset"] .stop-road-1 { stop-color: #4a4358; }
+  body[data-scene="sunset"] .stop-road-2 { stop-color: #332e42; }
+
+  .sun-core { fill: #ffd93b; }
+  .sun-halo { fill: #ffe98a; opacity: .55; }
+  body[data-scene="sunset"] .sun-core { fill: #ff7b3f; }
+  body[data-scene="sunset"] .sun-halo { fill: #ff9a56; opacity: .6; }
+  #sun {
+    transition: transform 1.1s cubic-bezier(.4,0,.2,1);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  body[data-scene="sunset"] #sun { transform: translate(-150px, 108px) scale(1.35); }
+
+  .cloud-body { fill: #ffffff; opacity: .92; }
+  body[data-scene="sunset"] .cloud-body { fill: #ffb59d; opacity: .85; }
+
+  .stars { opacity: 0; }
+  body[data-scene="sunset"] .stars { opacity: 1; }
+  .stars circle { fill: #fff7e0; animation: twinkle 2.6s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+
+  .hill { fill: #7fb8a4; }
+  body[data-scene="sunset"] .hill { fill: #4a3a63; }
+  .lighthouse-body { fill: #fdf6ec; }
+  .lighthouse-stripe { fill: #e4573d; }
+  body[data-scene="sunset"] .lighthouse-body { fill: #d9c4b8; }
+  .beam { fill: #ffe9a3; opacity: 0; }
+  body[data-scene="sunset"] .beam { opacity: .5; }
+
+  .sand { fill: #f6dcA8; }
+  body[data-scene="sunset"] .sand { fill: #cf8f63; }
+  .sidewalk { fill: #eadfc9; }
+  body[data-scene="sunset"] .sidewalk { fill: #8d7268; }
+  .curb { fill: #c9b896; }
+  body[data-scene="sunset"] .curb { fill: #6e564e; }
+  .sidewalk-line { stroke: rgba(120,95,60,.35); }
+  body[data-scene="sunset"] .sidewalk-line { stroke: rgba(40,25,35,.4); }
+  .dash { fill: #fff3c4; }
+  body[data-scene="sunset"] .dash { fill: #e8c98f; }
+  .foam { stroke: rgba(255,255,255,.85); }
+  body[data-scene="sunset"] .foam { stroke: rgba(255,205,170,.7); }
+  .wave-mark { stroke: rgba(255,255,255,.55); }
+  body[data-scene="sunset"] .wave-mark { stroke: rgba(255,190,150,.5); }
+  .reflection { opacity: .16; }
+  body[data-scene="sunset"] .reflection { opacity: .8; }
+  .reflection line { stroke: #ffb26b; }
+
+  .palm-trunk { stroke: #8a6844; }
+  .palm-leaf { stroke: #2e9e6b; }
+  .coconut { fill: #6d4c2f; }
+  body[data-scene="sunset"] .palm-trunk { stroke: #4c3428; }
+  body[data-scene="sunset"] .palm-leaf { stroke: #1d5240; }
+  body[data-scene="sunset"] .coconut { fill: #3a281c; }
+
+  .lamp-pole { stroke: #33565e; }
+  .lamp-head { fill: #33565e; }
+  .lamp-bulb { fill: #dfe9e4; }
+  .lamp-glow { opacity: 0; }
+  body[data-scene="sunset"] .lamp-pole { stroke: #2c2438; }
+  body[data-scene="sunset"] .lamp-head { fill: #2c2438; }
+  body[data-scene="sunset"] .lamp-bulb { fill: #ffd97a; }
+  body[data-scene="sunset"] .lamp-glow { opacity: .9; }
+
+  .grass { stroke: #3d9970; }
+  body[data-scene="sunset"] .grass { stroke: #26503f; }
+  .boat-hull { fill: #e4573d; }
+  .boat-sail { fill: #ffffff; }
+  body[data-scene="sunset"] .boat-hull { fill: #7a3a4a; }
+  body[data-scene="sunset"] .boat-sail { fill: #f2c4a0; }
+  .bird { stroke: #2c5a6e; }
+  body[data-scene="sunset"] .bird { stroke: #38294d; }
+
+  .note { font-weight: 700; pointer-events: none; }
+
+  /* ---------- 游戏 HUD / 覆盖层 / 触控 ---------- */
+  .hud {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top, 0px));
+    right: 14px;
+    z-index: 3;
+    text-align: right;
+    padding: 8px 16px 9px;
+    border-radius: 18px;
+    background: rgba(255,255,255,.72);
+    color: #17506b;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 10px rgba(20,60,80,.15);
+    pointer-events: none;
+    transition: background .8s, color .8s;
+    font-variant-numeric: tabular-nums;
+  }
+  body[data-scene="sunset"] .hud { background: rgba(43,28,64,.55); color: #ffd9b0; }
+  .hud .score { font-size: 26px; font-weight: 800; line-height: 1.05; }
+  .hud .score small { font-size: 12px; font-weight: 700; letter-spacing: .14em; opacity: .7; margin-right: 6px; }
+  .hud .sub { font-size: 12.5px; font-weight: 600; opacity: .85; margin-top: 2px; white-space: nowrap; }
+
+  .overlay {
+    position: absolute; inset: 0; z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+    background: rgba(18,48,66,.28);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    transition: opacity .35s;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .card {
+    max-width: 430px; width: 100%;
+    text-align: center;
+    padding: 26px 28px 24px;
+    border-radius: 26px;
+    background: rgba(255,255,255,.92);
+    color: #17303c;
+    box-shadow: 0 18px 48px rgba(10,40,58,.35);
+  }
+  body[data-scene="sunset"] .card { background: rgba(43,30,64,.92); color: #fff3e6; }
+  .card h1 { margin: 0 0 6px; font-size: 30px; font-weight: 800; letter-spacing: .02em; }
+  .card .result { display: none; font-size: 17px; font-weight: 700; margin: 4px 0 2px; }
+  .card .result.show { display: block; }
+  .card .result strong { font-size: 30px; color: #fb8500; }
+  .card p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.75; opacity: .88; }
+  .card p b { color: #e4573d; }
+  body[data-scene="sunset"] .card p b { color: #ffb26b; }
+  .card .keys { font-size: 13px; opacity: .75; }
+  #startBtn {
+    margin-top: 18px;
+    min-height: 54px; padding: 0 42px;
+    font-size: 18px; font-weight: 800;
+    color: #fff;
+    background: linear-gradient(160deg, #ffb703, #fb8500);
+    box-shadow: 0 8px 22px rgba(251,133,0,.45);
+  }
+  #startBtn:hover { background: linear-gradient(160deg, #ffc233, #ff9224); }
+
+  .touch-controls {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    z-index: 4;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .touch-controls button {
+    flex-direction: column;
+    gap: 1px;
+    width: 62px; height: 62px;
+    min-width: 62px; min-height: 62px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 12px; font-weight: 700;
+    background: rgba(255,255,255,.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(20,60,80,.25), inset 0 0 0 1.5px rgba(23,80,107,.14);
+  }
+  .touch-controls button .arrow { font-size: 19px; line-height: 1; }
+  #jumpBtn {
+    width: 78px; height: 78px; min-width: 78px; min-height: 78px;
+    font-size: 15px;
+    color: #fff;
+    background: linear-gradient(160deg, #ffb703, #fb8500);
+    box-shadow: 0 8px 22px rgba(251,133,0,.5);
+  }
+  body[data-scene="sunset"] .touch-controls button {
+    background: rgba(43,28,64,.62); color: #ffe8d2;
+  }
+  body[data-scene="sunset"] #jumpBtn {
+    background: linear-gradient(160deg, #ffb703, #fb8500); color: #fff;
+  }
+  .hint {
+    position: absolute;
+    left: 14px; bottom: 16px; z-index: 3;
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12.5px; font-weight: 600;
+    background: rgba(255,255,255,.6);
+    color: #17506b;
+    pointer-events: none;
+    transition: opacity .6s, background .8s, color .8s;
+  }
+  body[data-scene="sunset"] .hint { background: rgba(43,28,64,.5); color: #ffd9b0; }
+  .hint.faded { opacity: 0; }
+  @media (max-width: 640px) {
+    .hint { display: none; }
+    .hud .score { font-size: 22px; }
+    .card h1 { font-size: 25px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stars circle { animation: none; }
+    #bellBtn.ringing { animation: none; }
+  }
+</style>
+</head>
+<body data-scene="day">
+<div class="app">
+  <div class="stage" id="stage">
+    <div class="chip"><span class="dot"></span><span id="sceneLabel">日间海滨</span><span class="paused-tag">· 已暂停</span></div>
+
+    <div class="hud" aria-live="off">
+      <div class="score"><small>分数</small><span id="scoreVal">0</span></div>
+      <div class="sub"><span id="distVal">0</span> 米 · 速度 ×<span id="multVal">1.0</span> · 最高 <span id="bestVal">0</span></div>
+    </div>
+
+    <div class="hint faded" id="hint">空格 / 点按跳跃 · ↑ ↓ 换道 · P 暂停</div>
+
+    <div class="touch-controls" id="touchControls">
+      <button id="laneUpBtn" type="button" aria-label="换到上车道"><span class="arrow">▲</span><span>上道</span></button>
+      <button id="jumpBtn" type="button" aria-label="跳跃"><span class="arrow">⤒</span><span>跳</span></button>
+      <button id="laneDownBtn" type="button" aria-label="换到下车道"><span class="arrow">▼</span><span>下道</span></button>
+    </div>
+
+    <div class="overlay" id="overlay">
+      <div class="card">
+        <h1 id="overlayTitle">鹈鹕海滨跑酷</h1>
+        <div class="result" id="overlayResult"></div>
+        <p>躲开路上的<b>螃蟹、浮木、沙堡和遮阳伞</b>，收集海星加分。骑得越远，速度越快！</p>
+        <p class="keys">点按画面或按空格跳跃 · ↑ ↓ 换道（遮阳伞太高，只能换道躲）</p>
+        <button id="startBtn" type="button">开始骑行</button>
+      </div>
+    </div>
+
+    <svg id="scene" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice" role="img"
+         aria-label="一只戴着红围巾的鹈鹕，骑着挂有小篮子的自行车，沿着海滨公路前行，路边有棕榈树和路灯，远处是海面与天空">
+      <defs>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop class="stop-sky-1" offset="0" />
+          <stop class="stop-sky-2" offset=".45" />
+          <stop class="stop-sky-3" offset=".78" />
+          <stop class="stop-sky-4" offset="1" />
+        </linearGradient>
+        <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop class="stop-sea-1" offset="0" />
+          <stop class="stop-sea-2" offset="1" />
+        </linearGradient>
+        <linearGradient id="roadGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop class="stop-road-1" offset="0" />
+          <stop class="stop-road-2" offset="1" />
+        </linearGradient>
+        <radialGradient id="glowGrad">
+          <stop offset="0" stop-color="#ffd97a" stop-opacity=".85" />
+          <stop offset=".45" stop-color="#ffb703" stop-opacity=".35" />
+          <stop offset="1" stop-color="#ffb703" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="shadowGrad">
+          <stop offset="0" stop-color="#10222c" stop-opacity=".32" />
+          <stop offset="1" stop-color="#10222c" stop-opacity="0" />
+        </radialGradient>
+
+        <!-- 云朵 -->
+        <g id="cloudShape">
+          <ellipse class="cloud-body scene-shape" cx="0" cy="0" rx="48" ry="20" />
+          <ellipse class="cloud-body scene-shape" cx="-36" cy="7" rx="31" ry="15" />
+          <ellipse class="cloud-body scene-shape" cx="38" cy="8" rx="35" ry="16" />
+          <ellipse class="cloud-body scene-shape" cx="4" cy="-15" rx="31" ry="19" />
+        </g>
+        <g id="cloudRow">
+          <use href="#cloudShape" transform="translate(150,84)" />
+          <use href="#cloudShape" transform="translate(430,140) scale(.55)" />
+          <use href="#cloudShape" transform="translate(600,56) scale(.72)" />
+          <use href="#cloudShape" transform="translate(845,116) scale(1.12)" />
+          <use href="#cloudShape" transform="translate(280,-95) scale(.9)" />
+          <use href="#cloudShape" transform="translate(720,-165) scale(1.2)" />
+          <use href="#cloudShape" transform="translate(120,-265) scale(.8)" />
+          <use href="#cloudShape" transform="translate(560,-330) scale(1.05)" />
+          <use href="#cloudShape" transform="translate(880,-255) scale(.65)" />
+        </g>
+
+        <!-- 海浪 -->
+        <g id="waveRow">
+          <path class="wave-mark scene-shape" d="M6,284 q11,-7 22,0 t22,0" fill="none" stroke-width="3" stroke-linecap="round" />
+          <path class="wave-mark scene-shape" d="M120,300 q11,-7 22,0 t22,0" fill="none" stroke-width="3" stroke-linecap="round" />
+          <path class="wave-mark scene-shape" d="M52,320 q11,-7 22,0 t22,0" fill="none" stroke-width="3.5" stroke-linecap="round" />
+          <path class="wave-mark scene-shape" d="M168,334 q11,-7 22,0 t22,0" fill="none" stroke-width="3.5" stroke-linecap="round" />
+          <line class="wave-mark scene-shape" x1="90" y1="270" x2="118" y2="270" stroke-width="3" stroke-linecap="round" />
+          <line class="wave-mark scene-shape" x1="196" y1="312" x2="228" y2="312" stroke-width="3" stroke-linecap="round" />
+        </g>
+
+        <!-- 棕榈树 -->
+        <g id="palmShape">
+          <path class="palm-trunk scene-shape" d="M0,0 C-7,-58 1,-118 17,-166" fill="none" stroke-width="13" stroke-linecap="round" />
+          <path d="M-2,-42 q7,4 13,1 M0,-84 q7,4 13,0 M5,-124 q7,3 12,-1" fill="none" stroke="rgba(70,45,25,.35)" stroke-width="3" stroke-linecap="round" />
+          <g fill="none" stroke-width="7.5" stroke-linecap="round">
+            <path class="palm-leaf scene-shape" d="M17,-166 C-16,-196 -44,-198 -66,-182" />
+            <path class="palm-leaf scene-shape" d="M17,-166 C-6,-204 -30,-214 -54,-208" />
+            <path class="palm-leaf scene-shape" d="M17,-166 C14,-202 24,-220 44,-228" />
+            <path class="palm-leaf scene-shape" d="M17,-166 C44,-198 70,-202 90,-188" />
+            <path class="palm-leaf scene-shape" d="M17,-166 C52,-184 78,-178 92,-156" />
+            <path class="palm-leaf scene-shape" d="M17,-166 C-22,-182 -48,-174 -60,-152" />
+          </g>
+          <circle class="coconut scene-shape" cx="9" cy="-158" r="7" />
+          <circle class="coconut scene-shape" cx="25" cy="-156" r="6.5" />
+        </g>
+
+        <!-- 路灯 -->
+        <g id="lampShape">
+          <circle class="lamp-glow scene-shape" cx="38" cy="-142" r="46" fill="url(#glowGrad)" />
+          <path class="lamp-pole scene-shape" d="M0,0 L0,-132 C0,-148 14,-154 34,-152" fill="none" stroke-width="7" stroke-linecap="round" />
+          <path class="lamp-head scene-shape" d="M24,-158 L54,-158 L47,-146 L31,-146 Z" />
+          <circle class="lamp-bulb scene-shape" cx="39" cy="-143" r="6.5" />
+          <path class="lamp-head scene-shape" d="M-9,0 L9,0 L5,-16 L-5,-16 Z" />
+        </g>
+
+        <!-- 路边一段：棕榈 + 路灯 -->
+        <g id="farRow">
+          <use href="#palmShape" transform="translate(52,0)" />
+          <use href="#lampShape" transform="translate(308,0)" />
+          <use href="#palmShape" transform="translate(492,0) scale(-.74,.74)" />
+        </g>
+
+        <!-- 路面虚线 / 人行道砖缝 / 草丛 -->
+        <rect id="dashShape" class="dash scene-shape" x="0" y="-4.5" width="56" height="9" rx="4.5" />
+        <line id="jointShape" class="sidewalk-line scene-shape" x1="0" y1="0" x2="-7" y2="30" stroke-width="3" />
+        <g id="tuftShape">
+          <path class="grass scene-shape" d="M0,0 C-2,-14 -8,-22 -15,-27 M3,0 C3,-15 1,-24 -3,-32 M7,0 C9,-13 14,-21 21,-25 M-5,0 C-8,-10 -14,-16 -21,-19" fill="none" stroke-width="4" stroke-linecap="round" />
+          <circle cx="-13" cy="-29" r="4.5" fill="#ef6f9c" />
+          <circle cx="19" cy="-27" r="4" fill="#ffd166" />
+          <circle cx="2" cy="-35" r="3.6" fill="#ffffff" />
+        </g>
+      </defs>
+
+      <!-- 天空 -->
+      <rect x="-700" y="-700" width="2400" height="952" fill="url(#skyGrad)" />
+      <g class="stars scene-shape">
+        <circle cx="90" cy="60" r="2.4" /><circle cx="210" cy="30" r="1.8" style="animation-delay:.7s" />
+        <circle cx="330" cy="88" r="2.1" style="animation-delay:1.3s" /><circle cx="470" cy="42" r="1.7" style="animation-delay:.4s" />
+        <circle cx="590" cy="96" r="2.3" style="animation-delay:1.8s" /><circle cx="700" cy="36" r="1.8" style="animation-delay:1s" />
+        <circle cx="820" cy="80" r="2.2" style="animation-delay:.2s" /><circle cx="905" cy="140" r="1.7" style="animation-delay:1.5s" />
+        <circle cx="150" cy="150" r="1.8" style="animation-delay:2.1s" /><circle cx="520" cy="150" r="1.6" style="animation-delay:.9s" />
+        <circle cx="260" cy="-60" r="2" style="animation-delay:.5s" /><circle cx="640" cy="-110" r="2.2" style="animation-delay:1.6s" />
+        <circle cx="60" cy="-140" r="1.8" style="animation-delay:1.1s" /><circle cx="880" cy="-70" r="2" style="animation-delay:.3s" />
+      </g>
+
+      <!-- 太阳 -->
+      <g id="sun">
+        <circle class="sun-halo scene-shape" cx="742" cy="104" r="66" />
+        <circle class="sun-core scene-shape" cx="742" cy="104" r="42" />
+      </g>
+
+      <g id="cloudLayer"></g>
+
+      <!-- 飞鸟 -->
+      <g id="birds" fill="none" stroke-width="3.4" stroke-linecap="round">
+        <path class="bird scene-shape" id="bird1" d="M-14,0 Q-7,-8 0,0 Q7,-8 14,0" />
+        <path class="bird scene-shape" id="bird2" d="M-11,0 Q-5,-6 0,0 Q5,-6 11,0" />
+      </g>
+
+      <!-- 风筝（竖屏时出现在展开的天空里） -->
+      <g id="kite">
+        <path d="M0,20 C-16,64 -38,98 -66,126" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="2.2" />
+        <path d="M0,38 C-10,66 -26,88 -48,104" fill="none" stroke="#e94f37" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M-8,58 l-11,-4 l3,11 z M-22,80 l-11,-3 l4,11 z M-38,98 l-10,-2 l4,10 z" fill="#ffd166" />
+        <polygon points="0,-36 27,0 0,40 -27,0" fill="#ef6f9c" />
+        <polygon points="0,-36 27,0 0,0" fill="#e94f37" />
+        <polygon points="0,40 -27,0 0,0" fill="#0e7c86" />
+        <polygon points="0,40 27,0 0,0" fill="#ffd166" />
+        <path d="M0,-36 L0,40 M-27,0 L27,0" stroke="rgba(255,255,255,.65)" stroke-width="2" />
+      </g>
+
+      <!-- 远山与灯塔（极慢视差） -->
+      <g id="slowLayer">
+        <path class="hill scene-shape" d="M-160,252 C-60,196 60,188 150,222 C210,244 250,250 300,252 Z" />
+        <g transform="translate(118,128)">
+          <polygon class="beam scene-shape" points="10,14 190,-16 190,44" />
+          <path class="lighthouse-body scene-shape" d="M-13,96 L-8,18 L12,18 L17,96 Z" />
+          <path class="lighthouse-stripe scene-shape" d="M-11,72 L15,72 L16,88 L-12,88 Z" />
+          <path class="lighthouse-stripe scene-shape" d="M-9,38 L13,38 L14,52 L-10,52 Z" />
+          <rect x="-7" y="2" width="18" height="16" rx="2" fill="#33565e" />
+          <circle class="lamp-bulb scene-shape" cx="2" cy="10" r="5" />
+          <path d="M-10,2 L2,-10 L14,2 Z" fill="#e4573d" />
+        </g>
+      </g>
+
+      <!-- 海面 -->
+      <rect x="-700" y="250" width="2400" height="104" fill="url(#seaGrad)" />
+      <g class="reflection scene-shape" id="reflection">
+        <line x1="700" y1="266" x2="786" y2="266" stroke-width="5" stroke-linecap="round" />
+        <line x1="682" y1="284" x2="806" y2="284" stroke-width="5" stroke-linecap="round" />
+        <line x1="706" y1="302" x2="782" y2="302" stroke-width="5" stroke-linecap="round" />
+        <line x1="676" y1="320" x2="812" y2="320" stroke-width="5" stroke-linecap="round" />
+        <line x1="712" y1="338" x2="776" y2="338" stroke-width="5" stroke-linecap="round" />
+      </g>
+
+      <!-- 帆船 -->
+      <g id="boat">
+        <path class="boat-sail scene-shape" d="M2,-52 L2,-8 L34,-8 Z" />
+        <path class="boat-sail scene-shape" d="M-4,-44 L-4,-8 L-26,-8 Z" opacity=".85" />
+        <line x1="0" y1="-56" x2="0" y2="-4" stroke="#6d4c2f" stroke-width="3.4" stroke-linecap="round" />
+        <path class="boat-hull scene-shape" d="M-34,-6 L38,-6 L28,8 L-24,8 Z" />
+      </g>
+
+      <g id="seaLayer"></g>
+
+      <!-- 沙滩 / 人行道 / 公路 -->
+      <rect class="sand scene-shape" x="-700" y="352" width="2400" height="30" />
+      <path class="foam scene-shape" d="M-700,354 q30,-8 60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0 t60,0" fill="none" stroke-width="4" stroke-linecap="round" />
+      <rect class="sidewalk scene-shape" x="-700" y="380" width="2400" height="32" />
+      <g id="jointLayer"></g>
+      <rect class="curb scene-shape" x="-700" y="410" width="2400" height="9" />
+      <rect x="-700" y="419" width="2400" height="700" fill="url(#roadGrad)" />
+      <g id="dashLayer"></g>
+
+      <!-- 路边棕榈与路灯 -->
+      <g id="farLayer"></g>
+
+      <!-- 速度线 -->
+      <g id="speedLines" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0"></g>
+
+      <!-- 远车道障碍（在鹈鹕身后） -->
+      <g id="obstacleBack"></g>
+
+      <!-- ============ 鹈鹕与自行车 ============ -->
+      <g id="bike" transform="translate(468,462)">
+        <ellipse id="bikeShadow" cx="4" cy="4" rx="168" ry="15" fill="url(#shadowGrad)" />
+
+        <!-- 远侧腿与曲柄 -->
+        <path id="farLeg" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        <line id="farCrank" stroke="#7d8b93" stroke-width="6" stroke-linecap="round" />
+        <g id="farFoot"></g>
+
+        <!-- 车轮 -->
+        <g id="wheelRear"></g>
+        <g id="wheelFront"></g>
+
+        <!-- 车架（随蹬踏轻微起伏） -->
+        <g id="frameGroup">
+          <g fill="none" stroke="#0e7c86" stroke-width="9" stroke-linecap="round">
+            <path d="M-96,-54 L-44,-128" />
+            <path d="M-96,-54 L-14,-62" />
+            <path d="M-14,-62 L-42,-126" />
+            <path d="M-40,-124 L56,-126" />
+            <path d="M-14,-62 C16,-96 42,-108 66,-106" />
+            <path d="M58,-128 L68,-104" stroke-width="10" />
+            <path d="M66,-106 L96,-54" stroke-width="7" />
+          </g>
+          <path d="M-40,-124 L56,-126" stroke="#35a7b5" stroke-width="3.4" stroke-linecap="round" fill="none" />
+          <!-- 挡泥板与后货架 -->
+          <path d="M-152,-72 A62,62 0 0 1 -42,-84" fill="none" stroke="#0e7c86" stroke-width="7" stroke-linecap="round" />
+          <path d="M42,-84 A62,62 0 0 1 152,-72" fill="none" stroke="#0e7c86" stroke-width="7" stroke-linecap="round" />
+          <path d="M-118,-116 L-52,-116 M-96,-116 L-96,-58 M-64,-116 L-52,-92" fill="none" stroke="#5b6b72" stroke-width="5" stroke-linecap="round" />
+          <!-- 链条 -->
+          <path d="M-14,-78 L-96,-66 M-14,-46 L-96,-42" stroke="#45525a" stroke-width="3.4" stroke-linecap="round" />
+          <!-- 座垫 -->
+          <path d="M-72,-134 C-58,-142 -34,-142 -26,-135 C-32,-128 -62,-127 -72,-134 Z" fill="#8a5a33" />
+          <line x1="-44" y1="-128" x2="-46" y2="-136" stroke="#5b6b72" stroke-width="6" stroke-linecap="round" />
+          <!-- 车把 -->
+          <path d="M56,-126 L48,-146 C44,-154 34,-156 28,-150" fill="none" stroke="#45525a" stroke-width="6.5" stroke-linecap="round" />
+          <path d="M28,-150 C24,-146 25,-140 31,-139" fill="none" stroke="#8a5a33" stroke-width="8" stroke-linecap="round" />
+          <!-- 车铃 -->
+          <g id="bellShape">
+            <path d="M44,-152 A9,9 0 0 1 62,-152 Z" fill="#f4c542" stroke="#c9930a" stroke-width="1.6" />
+            <rect x="42" y="-153" width="22" height="4" rx="2" fill="#c9930a" />
+            <circle cx="53" cy="-162" r="3" fill="#c9930a" />
+          </g>
+          <!-- 车前灯 -->
+          <circle cx="76" cy="-118" r="8" fill="#f7e8b0" stroke="#5b6b72" stroke-width="3" />
+
+          <!-- 车把小篮子 -->
+          <g id="basket">
+            <path d="M70,-128 L92,-118 M66,-108 L90,-104" stroke="#5b6b72" stroke-width="4.5" stroke-linecap="round" />
+            <g id="basketContents">
+              <g transform="rotate(24 104 -158)">
+                <rect x="96" y="-196" width="17" height="52" rx="8.5" fill="#e8b36a" />
+                <path d="M99,-186 l11,6 M99,-172 l11,6 M99,-158 l11,6" stroke="#c98a3d" stroke-width="3" stroke-linecap="round" />
+              </g>
+              <path d="M88,-150 C80,-166 84,-176 94,-180 C96,-168 94,-158 88,-150 Z" fill="#3d9970" />
+              <path d="M126,-150 C132,-164 130,-174 122,-178 C118,-166 120,-157 126,-150 Z" fill="#2e9e6b" />
+              <circle cx="92" cy="-162" r="8" fill="#ef6f9c" /><circle cx="92" cy="-162" r="3" fill="#ffd166" />
+              <circle cx="116" cy="-170" r="7.5" fill="#ffd166" /><circle cx="116" cy="-170" r="2.8" fill="#e4573d" />
+              <circle cx="128" cy="-156" r="6.5" fill="#f49ac1" /><circle cx="128" cy="-156" r="2.4" fill="#fff3c4" />
+            </g>
+            <path d="M76,-152 L140,-152 L131,-104 L85,-104 Z" fill="#d9a05b" />
+            <path d="M79,-136 L137,-136 M82,-120 L134,-120" stroke="#a66a32" stroke-width="3.4" />
+            <path d="M92,-152 L94,-104 M108,-152 L108,-104 M124,-152 L122,-104" stroke="#a66a32" stroke-width="3.4" />
+            <rect x="72" y="-158" width="72" height="11" rx="5.5" fill="#b57a3a" />
+          </g>
+        </g>
+
+        <!-- 近侧曲柄与牙盘 -->
+        <g id="chainring"></g>
+        <line id="nearCrank" stroke="#45525a" stroke-width="7" stroke-linecap="round" />
+        <rect id="farPedal" x="-13" y="-3.5" width="26" height="7" rx="3.5" fill="#37434b" />
+        <rect id="nearPedal" x="-13" y="-3.5" width="26" height="7" rx="3.5" fill="#26323a" />
+
+        <!-- 围巾尾巴（JS 飘动） -->
+        <path id="scarfTail" fill="none" stroke="#e94f37" stroke-width="17" stroke-linecap="round" />
+        <path id="scarfStripes" fill="none" stroke="#fff1d6" stroke-width="17" stroke-linecap="round" stroke-dasharray="9 17" stroke-dashoffset="6" opacity=".9" />
+        <g id="scarfFringe" stroke="#e94f37" stroke-width="3.4" stroke-linecap="round"></g>
+
+        <!-- 鹈鹕身体 -->
+        <g id="bodyGroup">
+          <!-- 尾羽 -->
+          <g id="tail">
+            <path d="M-78,-186 C-108,-196 -128,-192 -140,-176 C-120,-170 -96,-172 -80,-176 Z" fill="#e8eef2" />
+            <path d="M-80,-172 C-106,-172 -124,-162 -132,-146 C-112,-146 -92,-152 -80,-160 Z" fill="#c9d6de" />
+          </g>
+          <!-- 身体 -->
+          <ellipse cx="-26" cy="-174" rx="64" ry="47" transform="rotate(-16 -26 -174)" fill="#ffffff" />
+          <ellipse cx="-26" cy="-174" rx="64" ry="47" transform="rotate(-16 -26 -174)" fill="none" stroke="#d7e3ea" stroke-width="2.5" />
+          <ellipse cx="-12" cy="-156" rx="42" ry="28" transform="rotate(-16 -12 -156)" fill="#f4f9fb" />
+          <!-- 折叠的翅膀纹理 -->
+          <path d="M-66,-196 C-40,-212 -6,-208 12,-190 C-8,-176 -44,-176 -66,-186 Z" fill="#e3edf2" />
+          <path d="M-58,-192 C-38,-202 -14,-200 2,-190 M-52,-184 C-34,-192 -14,-190 0,-183" fill="none" stroke="#b9c9d4" stroke-width="3" stroke-linecap="round" />
+          <!-- 脖子 -->
+          <path d="M16,-196 C34,-214 30,-234 48,-250" fill="none" stroke="#d7e3ea" stroke-width="35" stroke-linecap="round" />
+          <path d="M16,-196 C34,-214 30,-234 48,-250" fill="none" stroke="#ffffff" stroke-width="29" stroke-linecap="round" />
+          <!-- 头 -->
+          <g id="headGroup">
+            <path d="M44,-282 C34,-292 24,-294 16,-288 C26,-284 32,-278 36,-270 Z" fill="#e3edf2" />
+            <ellipse cx="64" cy="-264" rx="31" ry="27" fill="#ffffff" />
+            <ellipse cx="64" cy="-264" rx="31" ry="27" fill="none" stroke="#d7e3ea" stroke-width="2.5" />
+            <!-- 喉囊 -->
+            <path d="M86,-250 C112,-238 146,-240 166,-250 C150,-226 112,-218 84,-232 C74,-238 76,-246 86,-250 Z" fill="#ffb26b" />
+            <path d="M92,-240 C116,-230 142,-232 158,-242" fill="none" stroke="#f08c4a" stroke-width="3" stroke-linecap="round" opacity=".7" />
+            <!-- 上喙 -->
+            <path d="M84,-274 C116,-270 148,-262 170,-252 C172,-248 168,-244 162,-245 C134,-250 106,-252 84,-252 C76,-258 76,-268 84,-274 Z" fill="#f59e42" />
+            <path d="M90,-268 C118,-264 144,-258 162,-251" fill="none" stroke="#d97c26" stroke-width="3" stroke-linecap="round" />
+            <circle cx="94" cy="-266" r="2.4" fill="#b85e14" />
+            <!-- 脸颊与眼睛 -->
+            <circle cx="58" cy="-250" r="8" fill="#ffb3a0" opacity=".65" />
+            <g id="eye">
+              <circle cx="70" cy="-270" r="5.6" fill="#22303a" />
+              <circle cx="72" cy="-272" r="1.9" fill="#ffffff" />
+            </g>
+            <path d="M60,-280 Q70,-285 80,-280" fill="none" stroke="#b9c9d4" stroke-width="3" stroke-linecap="round" />
+          </g>
+          <!-- 围巾围脖 -->
+          <path d="M18,-232 C30,-220 50,-218 60,-228 L54,-210 C42,-202 26,-204 16,-214 Z" fill="#e94f37" />
+          <path d="M22,-224 C34,-215 48,-214 56,-220" fill="none" stroke="#fff1d6" stroke-width="4.5" stroke-linecap="round" />
+        </g>
+
+        <!-- 近侧腿与扶把的翅膀 -->
+        <path id="nearLeg" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        <g id="nearFoot"></g>
+        <path id="wingArm" fill="#e6eff4" stroke="#b9c9d4" stroke-width="2.5" stroke-linejoin="round" />
+        <path id="wingFeathers" fill="none" stroke="#b9c9d4" stroke-width="3" stroke-linecap="round" />
+
+        <!-- 铃铛音符与声波 -->
+        <g id="bellFx"></g>
+      </g>
+
+      <!-- 近车道障碍与得分飘字（在鹈鹕身前） -->
+      <g id="obstacleFront"></g>
+      <g id="popupLayer"></g>
+
+      <!-- 前景草丛 -->
+      <g id="foreLayer"></g>
+      <g id="foreLayer2"></g>
+      <g id="foreLayer3"></g>
+    </svg>
+  </div>
+
+  <div class="panel-wrap">
+    <div class="panel">
+      <div class="btns">
+        <button id="pauseBtn" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path id="pauseIcon" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" />
+            <path id="playIcon" d="M8 5.5v13l11-6.5z" style="display:none" />
+          </svg>
+          <span id="pauseLabel">暂停</span>
+        </button>
+        <button id="bellBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 16v-5a6 6 0 1 1 12 0v5l1.6 3.2H4.4z" fill="currentColor" stroke="none" />
+            <path d="M10 21a2.2 2.2 0 0 0 4 0" />
+          </svg>
+          <span>按车铃</span>
+        </button>
+        <button id="themeBtn" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+            <path id="sunsetIcon" d="M5 18a7 7 0 0 1 14 0M12 5V2.5M4.6 8.6 2.8 6.8M19.4 8.6l1.8-1.8M3 21.5h18" />
+            <path id="dayIcon" d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19" style="display:none" />
+          </svg>
+          <span id="themeLabel">日落</span>
+        </button>
+      </div>
+
+      <div class="speed">
+        <div class="speed-head">
+          <label for="speedRange">骑行速度</label>
+          <output for="speedRange"><strong id="speedVal">15</strong> km/h<span class="gear" id="gearLabel">正常</span></output>
+        </div>
+        <input id="speedRange" type="range" min="0" max="100" step="1" value="55"
+               aria-label="骑行速度，左慢右快" />
+        <div class="ticks" aria-hidden="true">
+          <span>漫步</span><span>悠闲</span><span>正常</span><span>轻快</span><span>冲刺</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function $(id) { return document.getElementById(id); }
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(SVGNS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  /* ---------- 视差图层：重复图案铺满 ---------- */
+  function buildLayer(id, href, period, y, scale) {
+    var layer = $(id);
+    for (var x = -period * 3; x <= 1700; x += period) {
+      var u = el("use", { href: href }, layer);
+      u.setAttribute("transform",
+        "translate(" + x + "," + y + ")" + (scale ? " scale(" + scale + ")" : ""));
+    }
+    return { node: layer, period: period };
+  }
+  var layers = {
+    cloud:  buildLayer("cloudLayer", "#cloudRow", 960, 0),
+    sea:    buildLayer("seaLayer", "#waveRow", 240, 0),
+    joint:  buildLayer("jointLayer", "#jointShape", 96, 381),
+    dash:   buildLayer("dashLayer", "#dashShape", 128, 442),
+    far:    buildLayer("farLayer", "#farRow", 560, 410),
+    fore:   buildLayer("foreLayer", "#tuftShape", 180, 532),
+    fore2:  buildLayer("foreLayer2", "#tuftShape", 230, 668, 1.5),
+    fore3:  buildLayer("foreLayer3", "#tuftShape", 280, 845, 2)
+  };
+  function setLayer(layer, offset) {
+    var m = ((offset % layer.period) + layer.period) % layer.period;
+    layer.node.setAttribute("transform", "translate(" + (-m).toFixed(1) + ",0)");
+  }
+
+  /* ---------- 车轮 ---------- */
+  function buildWheel(id, cx, cy) {
+    var g = $(id);
+    el("circle", { cx: cx, cy: cy, r: 54, fill: "none", stroke: "#26323a", "stroke-width": 10 }, g);
+    el("circle", { cx: cx, cy: cy, r: 45, fill: "none", stroke: "#aebec6", "stroke-width": 4 }, g);
+    var spokes = el("g", {}, g);
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * Math.PI * 2;
+      el("line", {
+        x1: cx, y1: cy,
+        x2: (cx + Math.cos(a) * 44).toFixed(1),
+        y2: (cy + Math.sin(a) * 44).toFixed(1),
+        stroke: "#cfd8dc", "stroke-width": 3, "stroke-linecap": "round"
+      }, spokes);
+    }
+    el("circle", { cx: cx + 34, cy: cy, r: 5.5, fill: "#ef6f9c" }, spokes); // 反光片
+    el("circle", { cx: cx, cy: cy, r: 7, fill: "#45525a" }, g);
+    el("circle", { cx: cx, cy: cy, r: 3, fill: "#cfd8dc" }, g);
+    return { spokes: spokes, cx: cx, cy: cy };
+  }
+  var wheelRear = buildWheel("wheelRear", -96, -54);
+  var wheelFront = buildWheel("wheelFront", 96, -54);
+
+  /* 牙盘 */
+  var chainring = $("chainring");
+  el("circle", { cx: 0, cy: 0, r: 16, fill: "none", stroke: "#5b6b72", "stroke-width": 4.5 }, chainring);
+  for (var ci = 0; ci < 5; ci++) {
+    var ca = (ci / 5) * Math.PI * 2;
+    el("line", { x1: 0, y1: 0, x2: (Math.cos(ca) * 15).toFixed(1), y2: (Math.sin(ca) * 15).toFixed(1),
+                 stroke: "#5b6b72", "stroke-width": 3.4, "stroke-linecap": "round" }, chainring);
+  }
+  el("circle", { cx: 0, cy: 0, r: 4.5, fill: "#37434b" }, chainring);
+
+  /* 速度线 */
+  var speedLines = $("speedLines");
+  var speedLineData = [];
+  for (var si = 0; si < 7; si++) {
+    var sy = 250 + si * 30 + (si % 3) * 7;
+    var sl = el("line", { x1: 0, y1: sy, x2: 64 + (si % 4) * 22, y2: sy }, speedLines);
+    speedLineData.push({ node: sl, baseX: 90 + (si * 137) % 620, len: 64 + (si % 4) * 22 });
+  }
+
+  /* 鹈鹕的脚（蹼足） */
+  function buildFoot(id, fill) {
+    var g = $(id);
+    el("path", {
+      d: "M-8,-4 C4,-7 16,-5 22,0 C15,3 6,4 -2,3 C-9,2 -12,-1 -8,-4 Z",
+      fill: fill
+    }, g);
+    el("path", { d: "M6,-3 L16,0 M2,-4 L10,1", stroke: "rgba(160,80,20,.55)",
+                 "stroke-width": 2, "stroke-linecap": "round", fill: "none" }, g);
+    return g;
+  }
+  var nearFoot = buildFoot("nearFoot", "#f59e42");
+  var farFoot = buildFoot("farFoot", "#d97c26");
+
+  /* 围巾流苏 */
+  var fringe = $("scarfFringe");
+  var fringeLines = [];
+  for (var fi = 0; fi < 4; fi++) fringeLines.push(el("line", {}, fringe));
+
+  /* ---------- 状态 ---------- */
+  var BB = { x: -14, y: -62 };          // 中轴
+  var CRANK = 27;
+  var state = {
+    playing: true,
+    sceneTime: 0,
+    distance: 0,
+    theta: 0.6,                          // 曲柄角
+    factor: 1,                           // 有效速度倍率（滑杆 × 游戏加速）
+    baseFactor: 1,                       // 滑杆设定的基础倍率
+    ringStart: -10                       // 铃铛摇晃起始（真实时间秒）
+  };
+
+  /* ---------- 游戏状态 ---------- */
+  var viewLeft = 0, viewRight = 960;
+  var LANE_Y = [-30, 0, 30];             // 三条车道的地面偏移
+  var game = {
+    mode: "ready",                       // ready | playing | over
+    lane: 1, laneY: 0,                   // 当前车道与平滑后的纵向偏移
+    jumpY: 0, vy: 0, airborne: false,
+    elapsed: 0, mult: 1,                 // 游戏加速倍率（越玩越快）
+    runDistance: 0, bonus: 0, best: 0,
+    spawnIn: 700, crashAt: 0, hintShownAt: 0
+  };
+  var obstacles = [];
+  var popups = [];
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    state.playing = false;
+  }
+
+  /* ---------- 腿部 IK：髋—膝—脚，脚踩在脚踏上 ---------- */
+  function solveLeg(hip, foot, l1, l2) {
+    var dx = foot.x - hip.x, dy = foot.y - hip.y;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    var maxD = l1 + l2 - 0.5;
+    if (d > maxD) { dx *= maxD / d; dy *= maxD / d; d = maxD; }
+    var a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+    var h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    var mx = hip.x + (dx * a) / d, my = hip.y + (dy * a) / d;
+    // 膝盖朝前：取垂直方向 (dy, -dx)（脚在髋下方时指向 +x）
+    var kx = mx + (dy / d) * h;
+    var ky = my - (dx / d) * h;
+    return { knee: { x: kx, y: ky }, foot: { x: hip.x + dx, y: hip.y + dy } };
+  }
+  function drawLeg(pathNode, hip, foot, thighColor, shinColor, width) {
+    var s = solveLeg(hip, foot, 56, 62);
+    // 本路径只画橙色小腿（膝→脚），白色大腿由叠加层单独绘制
+    pathNode.setAttribute("d",
+      "M" + s.knee.x.toFixed(1) + "," + s.knee.y.toFixed(1) +
+      " L" + s.foot.x.toFixed(1) + "," + s.foot.y.toFixed(1));
+    pathNode.setAttribute("stroke", shinColor);
+    pathNode.setAttribute("stroke-width", width);
+    return s;
+  }
+  /* 大腿（羽毛白）叠加层 */
+  var nearThigh = el("path", { fill: "none", stroke: "#ffffff", "stroke-width": 21,
+                               "stroke-linecap": "round" }, $("bike"));
+  var farThigh = el("path", { fill: "none", stroke: "#dde7ec", "stroke-width": 19,
+                              "stroke-linecap": "round" }, $("bike"));
+  /* 调整图层顺序：远腿在大腿层之下、近腿在身体之上 */
+  (function reorder() {
+    var bike = $("bike");
+    bike.insertBefore(farThigh, $("wheelRear"));
+    bike.insertBefore(nearThigh, $("nearLeg"));
+  })();
+
+  /* ---------- 铃铛音效与视觉反馈 ---------- */
+  var audioCtx = null;
+  var particles = [];
+  function ding(when, freq) {
+    var t = audioCtx.currentTime + when;
+    [freq, freq * 1.5, freq * 2.02].forEach(function (f, i) {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = f;
+      var peak = 0.16 / (i + 1);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.6);
+    });
+  }
+  function ringBell() {
+    state.ringStart = performance.now() / 1000;
+    var btn = $("bellBtn");
+    btn.classList.remove("ringing");
+    void btn.offsetWidth;
+    btn.classList.add("ringing");
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx) {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        ding(0, 1975);
+        ding(0.19, 1975);
+      }
+    } catch (e) { /* 无音频时仍有视觉反馈 */ }
+    spawnBellFx();
+  }
+  function spawnBellFx() {
+    var fx = $("bellFx");
+    var notes = ["♪", "♫", "♪"];
+    var colors = ["#e94f37", "#fb8500", "#0e7c86"];
+    for (var i = 0; i < 3; i++) {
+      var t = el("text", {
+        x: 53, y: -168, "font-size": 24 + i * 4, fill: colors[i],
+        "text-anchor": "middle", "class": "note"
+      }, fx);
+      t.textContent = notes[i];
+      particles.push({ node: t, kind: "note", age: -i * 0.14, life: 1.25,
+                       drift: (i - 1) * 26 + 14, sway: 6 + i * 3 });
+    }
+    for (var r = 0; r < 2; r++) {
+      var c = el("circle", { cx: 53, cy: -156, r: 8, fill: "none",
+                             stroke: "#fb8500", "stroke-width": 3 }, fx);
+      particles.push({ node: c, kind: "ring", age: -r * 0.18, life: 0.75 });
+    }
+  }
+  function updateParticles(dt) {
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.age += dt;
+      if (p.age < 0) { p.node.setAttribute("opacity", "0"); continue; }
+      var k = p.age / p.life;
+      if (k >= 1) { p.node.remove(); particles.splice(i, 1); continue; }
+      if (p.kind === "note") {
+        var x = 53 + p.drift * k + Math.sin(p.age * 7) * p.sway * k;
+        var y = -168 - 92 * k;
+        p.node.setAttribute("x", x.toFixed(1));
+        p.node.setAttribute("y", y.toFixed(1));
+        p.node.setAttribute("opacity", (1 - k * k).toFixed(2));
+        p.node.setAttribute("transform",
+          "rotate(" + (Math.sin(p.age * 6) * 14).toFixed(1) + " " + x.toFixed(1) + " " + y.toFixed(1) + ")");
+      } else {
+        p.node.setAttribute("r", (8 + 40 * k).toFixed(1));
+        p.node.setAttribute("opacity", (0.75 * (1 - k)).toFixed(2));
+      }
+    }
+  }
+
+  /* ---------- 游戏：障碍与海星 ---------- */
+  function laneScale(lane) { return 1 + (lane - 1) * 0.07; }
+  function groundY(lane) { return 462 + LANE_Y[lane]; }
+
+  function obstacleShadow(parent, rx) {
+    el("ellipse", { cx: 0, cy: 2, rx: rx, ry: 9, fill: "url(#shadowGrad)" }, parent);
+  }
+  function buildCrab(g) {
+    obstacleShadow(g, 52);
+    var inner = el("g", {}, g);
+    el("path", { d: "M-30,-14 l-18,10 M-34,-24 l-20,2 M30,-14 l18,10 M34,-24 l20,2",
+                 fill: "none", stroke: "#c93a26", "stroke-width": 6, "stroke-linecap": "round" }, inner);
+    el("circle", { cx: -46, cy: -40, r: 16, fill: "#e94f37" }, inner);
+    el("circle", { cx: 46, cy: -40, r: 16, fill: "#e94f37" }, inner);
+    el("path", { d: "M-58,-48 l14,6 l-12,8 M58,-48 l-14,6 l12,8", fill: "#fff1e6" }, inner);
+    el("ellipse", { cx: 0, cy: -26, rx: 39, ry: 25, fill: "#e94f37" }, inner);
+    el("ellipse", { cx: 0, cy: -18, rx: 27, ry: 15, fill: "#f6a08c" }, inner);
+    el("path", { d: "M-12,-46 l-3,-12 M12,-46 l3,-12", stroke: "#c93a26", "stroke-width": 5,
+                 "stroke-linecap": "round", fill: "none" }, inner);
+    el("circle", { cx: -16, cy: -60, r: 7, fill: "#ffffff" }, inner);
+    el("circle", { cx: 16, cy: -60, r: 7, fill: "#ffffff" }, inner);
+    el("circle", { cx: -16, cy: -59, r: 3.4, fill: "#22303a" }, inner);
+    el("circle", { cx: 16, cy: -59, r: 3.4, fill: "#22303a" }, inner);
+    el("path", { d: "M-10,-24 q10,8 20,0", fill: "none", stroke: "#8f2413",
+                 "stroke-width": 3.4, "stroke-linecap": "round" }, inner);
+    return inner;
+  }
+  function buildLog(g) {
+    obstacleShadow(g, 62);
+    var inner = el("g", { transform: "rotate(-3)" }, g);
+    el("rect", { x: -62, y: -38, width: 124, height: 34, rx: 17, fill: "#9a6a42" }, inner);
+    el("path", { d: "M-46,-28 q40,-6 84,0 M-40,-16 q44,5 80,-2", fill: "none",
+                 stroke: "#7a5230", "stroke-width": 3.4, "stroke-linecap": "round" }, inner);
+    el("ellipse", { cx: -60, cy: -21, rx: 11, ry: 16, fill: "#c99a63" }, inner);
+    el("ellipse", { cx: -60, cy: -21, rx: 6, ry: 9.5, fill: "none", stroke: "#9a6a42",
+                    "stroke-width": 2.6 }, inner);
+    el("path", { d: "M28,-36 q4,-16 16,-22 l6,7 q-10,5 -13,17 z", fill: "#8a5f39" }, inner);
+    el("ellipse", { cx: -18, cy: -38, rx: 20, ry: 6, fill: "#3d9970" }, inner);
+    el("ellipse", { cx: 34, cy: -37, rx: 14, ry: 5, fill: "#2e9e6b" }, inner);
+    return inner;
+  }
+  function buildCastle(g) {
+    obstacleShadow(g, 54);
+    var inner = el("g", {}, g);
+    el("path", { d: "M-56,0 q6,-20 28,-22 l56,0 q22,2 28,22 z", fill: "#f0cd8e" }, inner);
+    el("rect", { x: -46, y: -58, width: 26, height: 44, rx: 3, fill: "#f6dcA8" }, inner);
+    el("rect", { x: 20, y: -58, width: 26, height: 44, rx: 3, fill: "#f6dcA8" }, inner);
+    el("rect", { x: -17, y: -78, width: 34, height: 64, rx: 3, fill: "#fbe3b2" }, inner);
+    [-46, -34, 20, 32].forEach(function (x) {
+      el("rect", { x: x, y: -66, width: 9, height: 10, fill: "#f6dcA8" }, inner);
+    });
+    [-17, -5, 7].forEach(function (x) {
+      el("rect", { x: x, y: -87, width: 9, height: 11, fill: "#fbe3b2" }, inner);
+    });
+    el("path", { d: "M-8,-14 v-18 a8,8 0 0 1 16,0 v18 z", fill: "#b57a3a" }, inner);
+    el("circle", { cx: -33, cy: -42, r: 5, fill: "#b57a3a" }, inner);
+    el("circle", { cx: 33, cy: -42, r: 5, fill: "#b57a3a" }, inner);
+    el("line", { x1: 0, y1: -87, x2: 0, y2: -108, stroke: "#8a5a33", "stroke-width": 3.4,
+                 "stroke-linecap": "round" }, inner);
+    el("path", { d: "M0,-108 l24,7 l-24,7 z", fill: "#ef6f9c" }, inner);
+    return inner;
+  }
+  function buildUmbrella(g) {
+    obstacleShadow(g, 46);
+    var inner = el("g", {}, g);
+    el("path", { d: "M-34,0 q34,-14 68,0 z", fill: "#f0cd8e" }, inner);
+    el("line", { x1: 4, y1: -2, x2: -4, y2: -132, stroke: "#8a5a33", "stroke-width": 7,
+                 "stroke-linecap": "round" }, inner);
+    el("path", { d: "M-78,-118 a80,58 0 0 1 156,0 q-13,12 -26,0 q-13,12 -26,0 q-13,12 -26,0" +
+                      " q-13,12 -26,0 q-13,12 -26,0 q-13,12 -26,0 z", fill: "#ef6f9c" }, inner);
+    el("path", { d: "M0,-176 L-26,-112 q13,12 26,0 z M0,-176 L26,-112 q-13,12 -26,0 z" +
+                      " M0,-176 L-78,-118 q13,12 26,0 z M0,-176 L78,-118 q-13,12 -26,0 z",
+                 fill: "#ffffff", opacity: ".92" }, inner);
+    el("circle", { cx: 0, cy: -180, r: 6, fill: "#e94f37" }, inner);
+    el("path", { d: "M16,-2 l4,-26 l24,0 l4,26 z", fill: "#0e7c86" }, inner);
+    el("path", { d: "M20,-28 q12,-14 24,0", fill: "none", stroke: "#0a5a62",
+                 "stroke-width": 3.4, "stroke-linecap": "round" }, inner);
+    return inner;
+  }
+  function buildStar(g) {
+    var inner = el("g", {}, g);
+    var pts = "";
+    for (var i = 0; i < 10; i++) {
+      var r = i % 2 === 0 ? 27 : 12;
+      var a = -Math.PI / 2 + i * Math.PI / 5;
+      pts += (Math.cos(a) * r).toFixed(1) + "," + (Math.sin(a) * r).toFixed(1) + " ";
+    }
+    el("polygon", { points: pts, fill: "#ffb703", stroke: "#e07b39", "stroke-width": 3,
+                    "stroke-linejoin": "round" }, inner);
+    el("circle", { cx: -6, cy: -3, r: 2.6, fill: "#7a4a12" }, inner);
+    el("circle", { cx: 6, cy: -3, r: 2.6, fill: "#7a4a12" }, inner);
+    el("path", { d: "M-5,4 q5,5 10,0", fill: "none", stroke: "#7a4a12", "stroke-width": 2.6,
+                 "stroke-linecap": "round" }, inner);
+    return inner;
+  }
+
+  var OBSTACLE_TYPES = [
+    { kind: "crab",     build: buildCrab,     halfW: 44, clearH: 50,  weight: 3 },
+    { kind: "log",      build: buildLog,      halfW: 56, clearH: 44,  weight: 3 },
+    { kind: "castle",   build: buildCastle,   halfW: 46, clearH: 74,  weight: 2 },
+    { kind: "umbrella", build: buildUmbrella, halfW: 30, clearH: 999, weight: 2 }
+  ];
+  function pickType() {
+    var total = 0, i;
+    for (i = 0; i < OBSTACLE_TYPES.length; i++) total += OBSTACLE_TYPES[i].weight;
+    var r = Math.random() * total;
+    for (i = 0; i < OBSTACLE_TYPES.length; i++) {
+      r -= OBSTACLE_TYPES[i].weight;
+      if (r <= 0) return OBSTACLE_TYPES[i];
+    }
+    return OBSTACLE_TYPES[0];
+  }
+
+  function spawnObstacle() {
+    var type = pickType();
+    var lane = Math.floor(Math.random() * 3);
+    var layer = lane === 2 ? $("obstacleFront") : $("obstacleBack");
+    var g = el("g", {}, layer);
+    var inner = type.build(g);
+    var ob = { node: g, inner: inner, kind: type.kind, lane: lane,
+               x: viewRight + 130, halfW: type.halfW, clearH: type.clearH,
+               passed: false, star: false, phase: Math.random() * 6.28 };
+    obstacles.push(ob);
+    /* 35% 概率在附近放一颗海星：同道空中（跳起收集）或邻道地面 */
+    if (Math.random() < 0.38) {
+      var air = Math.random() < 0.5;
+      var sLane = air ? lane : (lane + (Math.random() < 0.5 ? 1 : 2)) % 3;
+      var sLayer = sLane === 2 ? $("obstacleFront") : $("obstacleBack");
+      var sg = el("g", {}, sLayer);
+      var sInner = buildStar(sg);
+      obstacles.push({ node: sg, inner: sInner, kind: "star", lane: sLane,
+                       x: ob.x + (air ? 0 : 250), halfW: 26, clearH: 0,
+                       passed: false, star: true, air: air, phase: Math.random() * 6.28 });
+    }
+    var gap = 580 + Math.random() * 300;
+    gap = gap / (0.8 + game.mult * 0.28);
+    if (type.kind === "umbrella") gap += 200;
+    game.spawnIn = Math.max(430, gap);
+  }
+
+  function popup(x, y, text, color) {
+    var t = el("text", { x: x, y: y, "font-size": 27, fill: color || "#fb8500",
+                         "text-anchor": "middle", "class": "note",
+                         stroke: "rgba(255,255,255,.85)", "stroke-width": 4,
+                         "paint-order": "stroke" }, $("popupLayer"));
+    t.textContent = text;
+    popups.push({ node: t, age: 0, life: 1.05, x: x, y: y });
+  }
+  function updatePopups(dt) {
+    for (var i = popups.length - 1; i >= 0; i--) {
+      var p = popups[i];
+      p.age += dt;
+      var k = p.age / p.life;
+      if (k >= 1) { p.node.remove(); popups.splice(i, 1); continue; }
+      p.node.setAttribute("y", (p.y - 58 * k).toFixed(1));
+      p.node.setAttribute("opacity", (1 - k * k).toFixed(2));
+    }
+  }
+
+  function tone(from, to, dur, type, vol) {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var t = audioCtx.currentTime;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(from, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
+      gain.gain.setValueAtTime(vol || 0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+    } catch (e) { /* 无音频时静默 */ }
+  }
+
+  function score() { return Math.floor(game.runDistance / 26) + game.bonus; }
+  function syncHud() {
+    $("scoreVal").textContent = score();
+    $("distVal").textContent = Math.floor(game.runDistance / 26);
+    $("multVal").textContent = game.mult.toFixed(1);
+    $("bestVal").textContent = game.best;
+  }
+
+  function startGame() {
+    obstacles.forEach(function (ob) { ob.node.remove(); });
+    obstacles = [];
+    popups.forEach(function (p) { p.node.remove(); });
+    popups = [];
+    game.mode = "playing";
+    game.lane = 1; game.laneY = 0;
+    game.jumpY = 0; game.vy = 0; game.airborne = false;
+    game.elapsed = 0; game.mult = 1;
+    game.runDistance = 0; game.bonus = 0;
+    game.spawnIn = 140;
+    game.hintShownAt = performance.now() / 1000;
+    state.playing = true;
+    syncPause();
+    syncHud();
+    $("overlay").classList.add("hidden");
+    $("hint").classList.remove("faded");
+    tone(660, 990, 0.16, "triangle", 0.1);
+  }
+
+  function crash() {
+    game.mode = "over";
+    game.crashAt = performance.now() / 1000;
+    game.best = Math.max(game.best, score());
+    syncHud();
+    tone(220, 55, 0.5, "sawtooth", 0.14);
+    popup(468, 250, "撞到啦！", "#e94f37");
+    setTimeout(function () {
+      if (game.mode !== "over") return;
+      $("overlayTitle").textContent = "哎呀，撞上了";
+      var res = $("overlayResult");
+      res.innerHTML = "本局 <strong>" + score() + "</strong> 分 · 骑了 " +
+                      Math.floor(game.runDistance / 26) + " 米 · 最高 " + game.best + " 分";
+      res.classList.add("show");
+      $("startBtn").textContent = "再来一局";
+      $("overlay").classList.remove("hidden");
+    }, 750);
+  }
+
+  function doJump() {
+    if (game.mode !== "playing" || !state.playing || game.airborne) return;
+    game.airborne = true;
+    game.vy = -640;
+    tone(380, 760, 0.18, "sine", 0.07);
+  }
+  function moveLane(dir) {
+    if (game.mode !== "playing" || !state.playing) return;
+    var next = Math.max(0, Math.min(2, game.lane + dir));
+    if (next !== game.lane) {
+      game.lane = next;
+      tone(dir < 0 ? 520 : 440, dir < 0 ? 700 : 340, 0.1, "triangle", 0.05);
+    }
+  }
+
+  function updateGame(dt, step) {
+    /* 车道平滑与跳跃物理（暂停时不调用） */
+    var targetY = LANE_Y[game.lane];
+    game.laneY += (targetY - game.laneY) * Math.min(1, dt * 13);
+    if (game.airborne) {
+      game.vy += 1580 * dt;
+      game.jumpY += game.vy * dt;
+      if (game.jumpY >= 0) {
+        game.jumpY = 0; game.vy = 0; game.airborne = false;
+        tone(180, 120, 0.08, "sine", 0.04);
+      }
+    }
+    if (game.mode !== "playing") return;
+
+    game.elapsed += dt;
+    game.mult = Math.min(2.4, 1 + game.elapsed * 0.022);
+    game.runDistance += step;
+    if (performance.now() / 1000 - game.hintShownAt > 6) $("hint").classList.add("faded");
+
+    game.spawnIn -= step;
+    if (game.spawnIn <= 0) spawnObstacle();
+
+    var jumpH = -game.jumpY;
+    for (var i = obstacles.length - 1; i >= 0; i--) {
+      var ob = obstacles[i];
+      ob.x -= step;
+      if (ob.x < viewLeft - 180) { ob.node.remove(); obstacles.splice(i, 1); continue; }
+
+      var sameLane = Math.abs(game.laneY - LANE_Y[ob.lane]) < 17;
+      if (ob.star) {
+        var starH = ob.air ? 118 : 34;
+        if (Math.abs(ob.x - 468) < 58 && sameLane &&
+            Math.abs(jumpH + 34 - starH) < 62) {
+          game.bonus += 25;
+          popup(ob.x, groundY(ob.lane) - starH - 34, "+25", "#e07b39");
+          tone(1175, 1760, 0.16, "triangle", 0.1);
+          ob.node.remove(); obstacles.splice(i, 1);
+          continue;
+        }
+      } else {
+        var overlap = ob.x + ob.halfW > 408 && ob.x - ob.halfW < 538;
+        if (overlap && sameLane && jumpH < ob.clearH) { crash(); return; }
+        if (!ob.passed && ob.x + ob.halfW < 408) {
+          ob.passed = true;
+          if (sameLane && jumpH >= ob.clearH && ob.clearH < 900) {
+            game.bonus += 5;
+            popup(468, 268, "惊险躲过 +5", "#0e7c86");
+          }
+        }
+      }
+    }
+    syncHud();
+  }
+
+  function renderObstacles(t) {
+    for (var i = 0; i < obstacles.length; i++) {
+      var ob = obstacles[i];
+      var s = laneScale(ob.lane);
+      var y = groundY(ob.lane) - (ob.star && ob.air ? 118 : ob.star ? 34 : 0);
+      if (ob.star) y += Math.sin(t * 3.2 + ob.phase) * 6;
+      ob.node.setAttribute("transform",
+        "translate(" + ob.x.toFixed(1) + "," + y.toFixed(1) + ") scale(" + s.toFixed(3) + ")");
+      if (ob.kind === "crab") {
+        ob.inner.setAttribute("transform",
+          "translate(0," + (Math.abs(Math.sin(t * 9 + ob.phase)) * -4).toFixed(1) +
+          ") rotate(" + (Math.sin(t * 9 + ob.phase) * 3).toFixed(1) + ")");
+      } else if (ob.kind === "umbrella") {
+        ob.inner.setAttribute("transform",
+          "rotate(" + (Math.sin(t * 1.7 + ob.phase) * 2.2).toFixed(2) + " 0 0)");
+      } else if (ob.star) {
+        ob.inner.setAttribute("transform",
+          "rotate(" + (Math.sin(t * 2.6 + ob.phase) * 16).toFixed(1) + ")");
+      }
+    }
+  }
+
+  /* ---------- 每帧渲染 ---------- */
+  var frameGroup = $("frameGroup"), bodyGroup = $("bodyGroup"),
+      headGroup = $("headGroup"), tail = $("tail"), eye = $("eye"),
+      basket = $("basket"), basketContents = $("basketContents"),
+      bellShape = $("bellShape"), boat = $("boat"), kite = $("kite"),
+      bird1 = $("bird1"), bird2 = $("bird2"),
+      reflection = $("reflection"), bikeShadow = $("bikeShadow");
+
+  function render(nowSec) {
+    var t = state.sceneTime, dist = state.distance, th = state.theta, f = state.factor;
+
+    /* 鹈鹕位置：车道偏移 + 跳跃 + 撞毁倾倒 */
+    var bikeScale = 1 + game.laneY / 30 * 0.07;
+    var tilt = game.airborne ? Math.max(-9, Math.min(10, game.vy * 0.014)) : 0;
+    if (game.mode === "over") {
+      var crashK = Math.min(1, (nowSec - game.crashAt) * 2.6);
+      tilt = -16 * crashK;
+    }
+    $("bike").setAttribute("transform",
+      "translate(468," + (462 + game.laneY + game.jumpY).toFixed(1) +
+      ") rotate(" + tilt.toFixed(2) + ") scale(" + bikeScale.toFixed(3) + ")");
+    renderObstacles(t);
+
+    /* 视差 */
+    setLayer(layers.cloud, dist * 0.035 + t * 7);
+    setLayer(layers.sea, dist * 0.14 + t * 12);
+    setLayer(layers.joint, dist * 0.82);
+    setLayer(layers.dash, dist * 1.0);
+    setLayer(layers.far, dist * 0.55);
+    setLayer(layers.fore, dist * 1.32);
+    setLayer(layers.fore2, dist * 1.6);
+    setLayer(layers.fore3, dist * 1.95);
+    $("slowLayer").setAttribute("transform",
+      "translate(" + (-((dist * 0.02) % 60)).toFixed(1) + ",0)");
+
+    /* 帆船与飞鸟 */
+    var boatX = 880 - ((dist * 0.05 + t * 9) % 1150);
+    boat.setAttribute("transform",
+      "translate(" + boatX.toFixed(1) + "," + (300 + Math.sin(t * 1.4) * 3).toFixed(1) +
+      ") rotate(" + (Math.sin(t * 1.1) * 2.4).toFixed(2) + ")");
+    var birdX = 1010 - ((t * 46 + dist * 0.06) % 1180);
+    var flap = 0.55 + Math.abs(Math.sin(t * 7)) * 0.65;
+    bird1.setAttribute("transform", "translate(" + birdX.toFixed(1) + "," +
+      (92 + Math.sin(t * 1.8) * 9).toFixed(1) + ") scale(1," + flap.toFixed(2) + ")");
+    bird2.setAttribute("transform", "translate(" + (birdX + 56).toFixed(1) + "," +
+      (116 + Math.sin(t * 1.8 + 1.2) * 8).toFixed(1) + ") scale(1," +
+      (0.55 + Math.abs(Math.sin(t * 7 + 0.9)) * 0.65).toFixed(2) + ")");
+
+    /* 风筝随风摆动 */
+    kite.setAttribute("transform",
+      "translate(" + (248 + Math.sin(t * 0.42) * 22).toFixed(1) + "," +
+      (-148 + Math.sin(t * 0.9) * 13).toFixed(1) + ") rotate(" +
+      (Math.sin(t * 0.7) * 9).toFixed(1) + ")");
+
+    /* 海面倒影微光 */
+    reflection.setAttribute("transform",
+      "translate(744,0) scale(" + (1 + Math.sin(t * 2.6) * 0.05).toFixed(3) + ",1) translate(-744,0)");
+
+    /* 车轮与牙盘 */
+    var wheelDeg = (dist / 54) * 180 / Math.PI;
+    wheelRear.spokes.setAttribute("transform",
+      "rotate(" + (wheelDeg % 360).toFixed(1) + " " + wheelRear.cx + " " + wheelRear.cy + ")");
+    wheelFront.spokes.setAttribute("transform",
+      "rotate(" + (wheelDeg % 360).toFixed(1) + " " + wheelFront.cx + " " + wheelFront.cy + ")");
+    chainring.setAttribute("transform",
+      "translate(" + BB.x + "," + BB.y + ") rotate(" + (th * 180 / Math.PI % 360).toFixed(1) + ")");
+
+    /* 蹬踏起伏 */
+    var bobAmp = 1.4 + f * 1.1;
+    var bob = Math.sin(th * 2) * bobAmp;
+    var frameBob = bob * 0.42;
+    frameGroup.setAttribute("transform", "translate(0," + frameBob.toFixed(2) + ")");
+    bodyGroup.setAttribute("transform",
+      "translate(0," + bob.toFixed(2) + ") rotate(" +
+      (Math.sin(th * 2 + 0.6) * (0.7 + f * 0.35)).toFixed(2) + " -30 -160)");
+    bikeShadow.setAttribute("rx",
+      Math.max(88, 168 - Math.abs(bob) * 2.2 + game.jumpY * 0.42).toFixed(1));
+    bikeShadow.setAttribute("cy", (4 - game.jumpY / bikeScale).toFixed(1));
+    bikeShadow.setAttribute("opacity",
+      Math.max(0.35, 1 + game.jumpY / 220).toFixed(2));
+    basket.setAttribute("transform",
+      "translate(0," + (Math.sin(th * 2 + 1.1) * (0.8 + f * 0.9)).toFixed(2) + ")");
+    basketContents.setAttribute("transform",
+      "rotate(" + (Math.sin(th * 2 + 1.7) * (1 + f * 1.4)).toFixed(2) + " 108 -150)");
+
+    /* 头与尾巴 */
+    var ringAge = nowSec - state.ringStart;
+    var excitement = ringAge < 0.9 ? Math.sin(ringAge * 22) * 3.2 * (1 - ringAge / 0.9) : 0;
+    headGroup.setAttribute("transform",
+      "rotate(" + (Math.sin(th + 0.4) * 1.6 + excitement).toFixed(2) + " 52 -240)");
+    tail.setAttribute("transform",
+      "rotate(" + (Math.sin(th * 2 + 2.2) * (2.5 + f * 1.6)).toFixed(2) + " -78 -176)");
+    if (ringAge < 0.7) {
+      bellShape.setAttribute("transform",
+        "rotate(" + (Math.sin(ringAge * 46) * 13 * (1 - ringAge / 0.7)).toFixed(1) + " 53 -150)");
+    } else {
+      bellShape.removeAttribute("transform");
+    }
+
+    /* 眨眼（真实时间，暂停时也眨） */
+    var blinkPhase = nowSec % 3.6;
+    var eyeScale = blinkPhase > 3.42 ? 0.12 : 1;
+    eye.setAttribute("transform", "translate(70,-270) scale(1," + eyeScale + ") translate(-70,270)");
+
+    /* 脚踏位置 */
+    var nearPedalPos = { x: BB.x + Math.cos(th) * CRANK, y: BB.y + Math.sin(th) * CRANK };
+    var farPedalPos = { x: BB.x - Math.cos(th) * CRANK, y: BB.y - Math.sin(th) * CRANK };
+    $("nearCrank").setAttribute("x1", BB.x); $("nearCrank").setAttribute("y1", BB.y);
+    $("nearCrank").setAttribute("x2", nearPedalPos.x.toFixed(1));
+    $("nearCrank").setAttribute("y2", nearPedalPos.y.toFixed(1));
+    $("farCrank").setAttribute("x1", BB.x); $("farCrank").setAttribute("y1", BB.y);
+    $("farCrank").setAttribute("x2", farPedalPos.x.toFixed(1));
+    $("farCrank").setAttribute("y2", farPedalPos.y.toFixed(1));
+    $("nearPedal").setAttribute("transform",
+      "translate(" + nearPedalPos.x.toFixed(1) + "," + (nearPedalPos.y + 3).toFixed(1) + ")");
+    $("farPedal").setAttribute("transform",
+      "translate(" + farPedalPos.x.toFixed(1) + "," + (farPedalPos.y + 3).toFixed(1) + ")");
+
+    /* 双腿 */
+    var nearHip = { x: -26, y: -148 + bob };
+    var farHip = { x: -42, y: -146 + bob };
+    var near = drawLeg($("nearLeg"), nearHip, nearPedalPos, "#fff", "#f59e42", 11);
+    var far = drawLeg($("farLeg"), farHip, farPedalPos, "#dde7ec", "#d97c26", 10);
+    nearThigh.setAttribute("d",
+      "M" + nearHip.x + "," + nearHip.y.toFixed(1) +
+      " L" + near.knee.x.toFixed(1) + "," + near.knee.y.toFixed(1));
+    farThigh.setAttribute("d",
+      "M" + farHip.x + "," + farHip.y.toFixed(1) +
+      " L" + far.knee.x.toFixed(1) + "," + far.knee.y.toFixed(1));
+    var footTilt = Math.sin(th) * 9;
+    nearFoot.setAttribute("transform",
+      "translate(" + (nearPedalPos.x - 4).toFixed(1) + "," + (nearPedalPos.y - 1).toFixed(1) +
+      ") rotate(" + footTilt.toFixed(1) + ")");
+    farFoot.setAttribute("transform",
+      "translate(" + (farPedalPos.x - 4).toFixed(1) + "," + (farPedalPos.y - 1).toFixed(1) +
+      ") rotate(" + (-footTilt).toFixed(1) + ")");
+
+    /* 扶把的翅膀 */
+    var shoulder = { x: 4, y: -192 + bob };
+    var grip = { x: 31, y: -146 + frameBob };
+    var ctrl = { x: 34, y: -184 + bob * 0.6 };
+    $("wingArm").setAttribute("d",
+      "M" + (shoulder.x - 6) + "," + (shoulder.y - 13).toFixed(1) +
+      " Q" + (ctrl.x - 2) + "," + (ctrl.y - 12).toFixed(1) + " " + (grip.x + 5) + "," + (grip.y - 4).toFixed(1) +
+      " Q" + (grip.x + 9) + "," + (grip.y + 3).toFixed(1) + " " + (grip.x + 1) + "," + (grip.y + 7).toFixed(1) +
+      " Q" + (ctrl.x - 8) + "," + (ctrl.y + 12).toFixed(1) + " " + (shoulder.x - 10) + "," + (shoulder.y + 12).toFixed(1) +
+      " Q" + (shoulder.x - 20) + "," + shoulder.y.toFixed(1) + " " + (shoulder.x - 6) + "," + (shoulder.y - 13).toFixed(1) + " Z");
+    $("wingFeathers").setAttribute("d",
+      "M" + (shoulder.x - 2) + "," + (shoulder.y - 4).toFixed(1) +
+      " Q" + (ctrl.x - 6) + "," + (ctrl.y - 3).toFixed(1) + " " + (grip.x - 2) + "," + (grip.y - 1).toFixed(1) +
+      " M" + (shoulder.x - 4) + "," + (shoulder.y + 5).toFixed(1) +
+      " Q" + (ctrl.x - 10) + "," + (ctrl.y + 6).toFixed(1) + " " + (grip.x - 4) + "," + (grip.y + 4).toFixed(1));
+
+    /* 围巾飘动 */
+    var anchor = { x: 26, y: -220 + bob };
+    var scarfLen = 92 + f * 26;
+    var amp = 3.5 + f * 4.6;
+    var pts = [];
+    var SEG = 7;
+    for (var i = 0; i <= SEG; i++) {
+      var k = i / SEG;
+      var px = anchor.x - scarfLen * k;
+      var py = anchor.y + Math.sin(t * (5 + f * 3.4) - k * 5.2) * amp * k
+               + k * k * (10 - f * 7);           // 慢时下垂，快时被风托起
+      pts.push([px, py]);
+    }
+    var d = "M" + pts[0][0].toFixed(1) + "," + pts[0][1].toFixed(1);
+    for (var j = 1; j < pts.length; j++) {
+      var mx = (pts[j - 1][0] + pts[j][0]) / 2, my = (pts[j - 1][1] + pts[j][1]) / 2;
+      d += " Q" + pts[j - 1][0].toFixed(1) + "," + pts[j - 1][1].toFixed(1) +
+           " " + mx.toFixed(1) + "," + my.toFixed(1);
+    }
+    d += " L" + pts[SEG][0].toFixed(1) + "," + pts[SEG][1].toFixed(1);
+    $("scarfTail").setAttribute("d", d);
+    $("scarfStripes").setAttribute("d", d);
+    var end = pts[SEG], prev = pts[SEG - 1];
+    var ang = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
+    for (var m = 0; m < fringeLines.length; m++) {
+      var off = (m - 1.5) * 4.6;
+      var sx = end[0] + Math.cos(ang + Math.PI / 2) * off;
+      var sy2 = end[1] + Math.sin(ang + Math.PI / 2) * off;
+      fringeLines[m].setAttribute("x1", sx.toFixed(1));
+      fringeLines[m].setAttribute("y1", sy2.toFixed(1));
+      fringeLines[m].setAttribute("x2", (sx + Math.cos(ang) * 13).toFixed(1));
+      fringeLines[m].setAttribute("y2", (sy2 + Math.sin(ang) * 13).toFixed(1));
+    }
+
+    /* 冲刺速度线 */
+    var lineOpacity = state.playing ? Math.max(0, Math.min(0.55, (f - 1.45) * 0.55)) : 0;
+    speedLines.setAttribute("opacity", lineOpacity.toFixed(2));
+    if (lineOpacity > 0) {
+      for (var n = 0; n < speedLineData.length; n++) {
+        var item = speedLineData[n];
+        var lx = 980 - ((dist * 2.1 + item.baseX) % 1080);
+        item.node.setAttribute("x1", lx.toFixed(1));
+        item.node.setAttribute("x2", (lx + item.len).toFixed(1));
+      }
+    }
+  }
+
+  /* ---------- 主循环 ---------- */
+  var lastTs = null;
+  function loop(ts) {
+    if (lastTs === null) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (state.playing) {
+      state.factor = state.baseFactor * (game.mode === "playing" ? game.mult : 1);
+      state.sceneTime += dt;
+      var step = 0;
+      if (game.mode !== "over") {
+        state.theta += dt * 5.0 * state.factor;
+        step = dt * 292 * state.factor;
+        state.distance += step;
+      }
+      updateGame(dt, step);
+      updatePopups(dt);
+    }
+    updateParticles(dt);
+    render(ts / 1000);
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------- 响应式 viewBox：竖屏时展开天空与路面，鹈鹕不被裁切 ---------- */
+  var stage = $("stage"), scene = $("scene");
+  function fitViewBox() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    var aspect = w / h;
+    var vbW = Math.max(600, Math.min(1280, 540 * aspect));
+    var vbH = vbW / aspect;
+    var vbX = (960 - vbW) / 2;
+    // 竖屏多展开天空、少露路面，鹈鹕落在画面下三分之一
+    var vbY = vbH > 540 ? -Math.min(300, (vbH - 540) * 0.55)
+                        : (540 - vbH) * 0.35;
+    viewLeft = vbX;
+    viewRight = vbX + vbW;
+    scene.setAttribute("viewBox",
+      vbX.toFixed(1) + " " + vbY.toFixed(1) + " " + vbW.toFixed(1) + " " + vbH.toFixed(1));
+  }
+  window.addEventListener("resize", fitViewBox);
+  window.addEventListener("orientationchange", fitViewBox);
+
+  /* ---------- 控制：暂停 / 车铃 / 日夜 / 速度 ---------- */
+  var pauseBtn = $("pauseBtn");
+  function syncPause() {
+    document.body.classList.toggle("is-paused", !state.playing);
+    $("pauseIcon").style.display = state.playing ? "" : "none";
+    $("playIcon").style.display = state.playing ? "none" : "";
+    $("pauseLabel").textContent = state.playing ? "暂停" : "继续";
+    pauseBtn.setAttribute("aria-pressed", state.playing ? "false" : "true");
+    pauseBtn.setAttribute("aria-label", state.playing ? "暂停动画" : "继续动画");
+  }
+  pauseBtn.addEventListener("click", function () {
+    state.playing = !state.playing;
+    syncPause();
+  });
+  $("bellBtn").addEventListener("click", ringBell);
+  $("bike").addEventListener("click", function () {
+    if (game.mode !== "playing") ringBell();
+  });
+  $("startBtn").addEventListener("click", startGame);
+  $("jumpBtn").addEventListener("click", doJump);
+  $("laneUpBtn").addEventListener("click", function () { moveLane(-1); });
+  $("laneDownBtn").addEventListener("click", function () { moveLane(1); });
+
+  /* 点按跳跃、上下滑动换道（避开覆盖层与按钮） */
+  var touchStart = null;
+  stage.addEventListener("pointerdown", function (e) {
+    if (e.target.closest(".overlay, .touch-controls, button")) return;
+    touchStart = { x: e.clientX, y: e.clientY };
+  });
+  stage.addEventListener("pointerup", function (e) {
+    if (!touchStart) return;
+    var dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+    touchStart = null;
+    if (game.mode !== "playing") return;
+    if (Math.abs(dy) > 42 && Math.abs(dy) > Math.abs(dx)) {
+      moveLane(dy < 0 ? -1 : 1);
+    } else {
+      doJump();
+    }
+  });
+  stage.addEventListener("pointercancel", function () { touchStart = null; });
+
+  var themeBtn = $("themeBtn");
+  themeBtn.addEventListener("click", function () {
+    var sunset = document.body.getAttribute("data-scene") !== "sunset";
+    document.body.setAttribute("data-scene", sunset ? "sunset" : "day");
+    $("sunsetIcon").style.display = sunset ? "none" : "";
+    $("dayIcon").style.display = sunset ? "" : "none";
+    $("themeLabel").textContent = sunset ? "日间" : "日落";
+    $("sceneLabel").textContent = sunset ? "日落海滨" : "日间海滨";
+    themeBtn.setAttribute("aria-pressed", sunset ? "true" : "false");
+    themeBtn.setAttribute("aria-label", sunset ? "切换到日间场景" : "切换到日落场景");
+  });
+
+  var range = $("speedRange");
+  var GEARS = [
+    { max: 0.55, name: "漫步", color: "#2a9dbe" },
+    { max: 0.85, name: "悠闲", color: "#3d9970" },
+    { max: 1.35, name: "正常", color: "#0e7c86" },
+    { max: 2.0,  name: "轻快", color: "#e07b39" },
+    { max: 99,   name: "冲刺", color: "#e94f37" }
+  ];
+  function syncSpeed() {
+    var v = Number(range.value) / 100;
+    state.baseFactor = 0.3 * Math.exp(Math.log(2.8 / 0.3) * v);  // 0.3 ~ 2.8 倍
+    state.factor = state.baseFactor;
+    var kmh = Math.round(4 + state.baseFactor * 11);
+    var gear = GEARS[GEARS.length - 1];
+    for (var i = 0; i < GEARS.length; i++) {
+      if (state.baseFactor < GEARS[i].max) { gear = GEARS[i]; break; }
+    }
+    $("speedVal").textContent = kmh;
+    var gearLabel = $("gearLabel");
+    gearLabel.textContent = gear.name;
+    gearLabel.style.background = gear.color;
+    range.style.setProperty("--fill", range.value + "%");
+    range.setAttribute("aria-valuetext", gear.name + "，" + kmh + " 公里每小时");
+  }
+  range.addEventListener("input", syncSpeed);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (e.code === "Space" || e.code === "ArrowUp" || e.code === "ArrowDown") {
+      e.preventDefault();
+    }
+    if (e.repeat) return;
+    if (e.code === "Space") {
+      if (game.mode === "playing") doJump();
+      else if (e.target === document.body) startGame();
+    } else if (e.code === "Enter" && game.mode !== "playing") {
+      startGame();
+    } else if (e.code === "ArrowRight") {
+      doJump();
+    } else if (e.code === "ArrowUp" || e.key === "w" || e.key === "W") {
+      moveLane(-1);
+    } else if (e.code === "ArrowDown" || e.key === "s" || e.key === "S") {
+      moveLane(1);
+    } else if (e.key === "p" || e.key === "P") {
+      state.playing = !state.playing;
+      syncPause();
+    } else if (e.key === "b" || e.key === "B") {
+      ringBell();
+    } else if (e.key === "d" || e.key === "D") {
+      themeBtn.click();
+    }
+  });
+
+  /* ---------- 启动 ---------- */
+  fitViewBox();
+  syncSpeed();
+  syncPause();
+  syncHud();
+  render(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
